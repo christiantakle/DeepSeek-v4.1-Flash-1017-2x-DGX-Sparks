@@ -309,6 +309,8 @@ Example:
 
 ## Repository Layout
 
+An [optional Nix build](nix/README.md) builds the serving image on the head, distributes it to both Sparks and keeps a separate Python image for preparation and vision. The default Docker workflow is unchanged.
+
 ```text
 start.sh, stop.sh            start and stop both TP2 ranks
 scripts/config.sh            all settings and defaults

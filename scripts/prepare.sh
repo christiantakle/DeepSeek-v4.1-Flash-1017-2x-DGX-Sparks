@@ -44,7 +44,12 @@ log "Link: this node $HEAD_ADDR ($HEAD_DEV, RoCE $HEAD_HCAS) <-> $(worker_host 1
 # ---------------------------------------------------------------- 2. engine image
 hash=$(image_hash)
 built=$(docker image inspect -f '{{index .Config.Labels "tf.hash"}}' "$IMAGE" 2>/dev/null || true)
-if [[ $REBUILD -eq 1 || "$built" != "$hash" ]]; then
+if [[ ${TENSORFOLD_PREBUILT:-0} == 1 ]]; then
+  [[ $REBUILD == 0 ]] || die "Rebuild prebuilt images with their original builder"
+  [[ -n ${PYTHON_IMAGE:-} ]] || die "Set PYTHON_IMAGE to the preparation image"
+  docker image inspect "$IMAGE" "$PYTHON_IMAGE" >/dev/null || die "Load both prebuilt images on the head"
+  [[ $(docker image inspect -f '{{index .Config.Labels "tf.ref"}}' "$IMAGE") == "$TF_REF" ]] || die "Serving image and TF_REF differ"
+elif [[ $REBUILD -eq 1 || "$built" != "$hash" ]]; then
   docker image inspect "$BASE_IMAGE" >/dev/null 2>&1 || { log "Pulling $BASE_IMAGE"; docker pull "$BASE_IMAGE" >/dev/null; }
   log "Building $IMAGE from $TF_REPO @ ${TF_REF:0:12} (Zig $ZIG_VERSION, sm_121)"
   ctx=$(mktemp -d "$STATE_DIR/build.XXXXXX")

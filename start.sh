@@ -11,6 +11,7 @@ set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")"
 source ./scripts/config.sh
 source ./scripts/nodes.sh
+vision_image="${PYTHON_IMAGE:-$IMAGE}"
 
 usage() { awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0"; }
 WAIT_TIMEOUT="${WAIT_TIMEOUT:-2400}"
@@ -189,7 +190,7 @@ wait_vision() {
     while IFS= read -r _vline; do printf '  %s\n' "$_vline" >&2; done <<< "$vlogs"
   fi
   if [[ "$vlogs" == *"No CUDA GPUs are available"* || "$vlogs" == *"CUDA driver version is insufficient"* ]]; then
-    warn "CUDA is not reachable inside Docker$where; check host nvidia-smi and test: docker run --rm --gpus all $IMAGE nvidia-smi (if the host driver was updated, reboot or refresh nvidia-ctk and restart docker)"
+    warn "CUDA is not reachable inside Docker$where; check host nvidia-smi and test: docker run --rm --gpus all $vision_image nvidia-smi (if the host driver was updated, reboot or refresh nvidia-ctk and restart docker)"
   fi
   if [[ "$running" == false ]]; then
     die "vision sidecar $VISION_CONTAINER$where exited early (code ${code:-?}) before listening at $VISION_ADDR (check: $check_cmd)"
@@ -225,7 +226,7 @@ start_vision() {
       local a
       for a in "${vision_args[@]}"; do wcmd+=" $(printf '%q' "$a")"; done
       wcmd+=" -v $(printf '%q' "$WORKER_MODEL_DIR"):/model:ro -v \"\$HOME/.cache/dsv41-tensorfold/vision:/vision:ro\""
-      wcmd+=" --entrypoint python3 $(printf '%q' "$IMAGE") /vision/vision_encoder.py"
+      wcmd+=" --entrypoint python3 $(printf '%q' "$vision_image") /vision/vision_encoder.py"
       wcmd+=" --model /model --host $(printf '%q' "$VISION_BIND") --port $(printf '%q' "$VISION_PORT")"
       wcmd+=" --max-images $(printf '%q' "$VISION_MAX_IMAGES") --max-rows $(printf '%q' "$VISION_MAX_ROWS")"
       wcmd+=" --idle-unload-s $(printf '%q' "$VISION_IDLE_UNLOAD_S") --cache-mib $(printf '%q' "$VISION_EMBED_CACHE_MIB")"
@@ -250,7 +251,7 @@ start_vision() {
         -v "$MODEL_DIR:/model:ro" \
         -v "$PWD/tools/vision:/vision:ro" \
         --entrypoint python3 \
-        "$IMAGE" /vision/vision_encoder.py "${vcmd[@]}" >/dev/null
+        "$vision_image" /vision/vision_encoder.py "${vcmd[@]}" >/dev/null
       wait_vision 0
     fi
   fi
@@ -300,9 +301,9 @@ if [[ "$MODE" == vision ]]; then
     [[ -z "$r0_imgs" || "$r0_imgs" == "$VISION_MAX_IMAGES" ]] || die "rank 0 has VISION_MAX_IMAGES=$r0_imgs (requested $VISION_MAX_IMAGES). Run ./start.sh restart"
     [[ -z "$r0_rows" || "$r0_rows" == "$VISION_MAX_ROWS" ]] || die "rank 0 has VISION_MAX_ROWS=$r0_rows (requested $VISION_MAX_ROWS). Run ./start.sh restart"
     if [[ "$VISION_ON_WORKER" == 1 ]]; then
-      worker 1 "docker image inspect $(printf '%q' "$IMAGE") >/dev/null" || die "image $IMAGE missing on worker"
+      worker 1 "docker image inspect $(printf '%q' "$vision_image") >/dev/null" || die "image $vision_image missing on worker"
     else
-      docker image inspect "$IMAGE" >/dev/null || die "image $IMAGE missing"
+      docker image inspect "$vision_image" >/dev/null || die "image $vision_image missing"
     fi
   fi
   start_vision
