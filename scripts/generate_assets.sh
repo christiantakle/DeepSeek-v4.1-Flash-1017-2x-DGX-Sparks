@@ -62,7 +62,7 @@ if [[ ! -s "$ASSETS_DIR/rope.bin" || "$(stat -c %s "$ASSETS_DIR/rope.bin" 2>/dev
   docker run --rm --network none --user "$(id -u):$(id -g)" \
     -e PYTHONPATH=/ref/src -e HOME=/tmp \
     -v "$MODEL_DIR:/model:ro" -v "$ASSETS_DIR:/assets" -v "$REF_DIR:/ref:ro" -v "$TOOLS_DIR:/tools:ro" \
-    "$IMAGE" python3 /tools/dsv41_rope_tables.py --config /model/config.json --rows "$ROPE_ROWS" --out /assets/rope.bin
+    "${PYTHON_IMAGE:-$IMAGE}" python3 /tools/dsv41_rope_tables.py --config /model/config.json --rows "$ROPE_ROWS" --out /assets/rope.bin
 fi
 
 # 4. Triton kernel signatures (sigs.json)
@@ -71,7 +71,7 @@ if [[ ! -s "$ASSETS_DIR/sigs.json" ]]; then
   docker run --rm --network none --user "$(id -u):$(id -g)" \
     -e HOME=/tmp -e TRITON_CACHE_DIR=/tmp/triton-cache \
     -v "$ASSETS_DIR:/assets" -v "$REF_DIR:/ref:ro" -v "$TOOLS_DIR:/tools:ro" \
-    "$IMAGE" python3 /tools/triton_fill.py sigs --py /ref/src --out /assets/sigs.json
+    "${PYTHON_IMAGE:-$IMAGE}" python3 /tools/triton_fill.py sigs --py /ref/src --out /assets/sigs.json
 fi
 
 # 5. Enumerate AOT needs for BOTH rank 0 and rank 1 under the exact serving environment, then compile missing cubins
@@ -98,7 +98,7 @@ for r in 0 1; do
   docker run --rm --network none --gpus all --user "$(id -u):$(id -g)" \
     -e HOME=/tmp -e TRITON_CACHE_DIR=/tmp/triton-cache \
     -v "$ASSETS_DIR:/assets" -v "$REF_DIR:/ref:ro" -v "$TOOLS_DIR:/tools:ro" \
-    "$IMAGE" python3 /tools/triton_fill.py compile \
+    "${PYTHON_IMAGE:-$IMAGE}" python3 /tools/triton_fill.py compile \
       --py /ref/src \
       --needs "/assets/needs-r${r}.json" \
       --options /tools/dsv41_triton_options.json \

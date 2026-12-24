@@ -64,6 +64,18 @@ class VisionMalloc(unittest.TestCase):
             calls = [json.loads(line) for line in log.read_text().splitlines()] if log.exists() else []
             return p, calls
 
+    def test_separate_python_image(self):
+        for location in ("0", "1"):
+            p, calls = self.launch(PYTHON_IMAGE="helper:test", VISION_ON_WORKER=location)
+            self.assertEqual(p.returncode, 42, p.stdout + p.stderr)
+            vision, *ranks = calls
+            self.assertEqual(vision[0], "worker" if location == "1" else "head")
+            self.assertIn("helper:test", vision)
+            self.assertEqual(len(ranks), 2)
+            for rank in ranks:
+                self.assertIn("fake", rank)
+                self.assertNotIn("helper:test", rank)
+
     def test_vision_only_on_either_host(self):
         for host in ("head", "worker"):
             for setting in (None, "0", "1"):
